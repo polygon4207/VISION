@@ -223,6 +223,50 @@ void build_graph(Graph<int, int, int> &G,
     doubleImage I1M = meanImage(I1), I2M = meanImage(I2);
 
     // ------------- TODO -------------
+    // Chaque pixel a nd nœuds : numéro = (y*nx+x)*nd+d.
+    G.add_node(nx * ny * nd);
+    for (int y = 0; y < ny; y++)
+        for (int x = 0; x < nx; x++)
+        {
+            // Retour aux coordonnées des images originales.
+            const int u1 = win + zoom * x, v1 = win + zoom * y;
+            // Vérifie qu’une correspondance est possible dans I2.
+            const bool hasValid = (v1 - win >= 0 && v1 + win < I2.height() &&
+                                   u1 + dmax >= win && u1 + dmin + win < I2.width());
+            int previousCost = 0;
+            for (int d = 0; d <= nd; d++)
+            {
+                const int u2 = u1 + dmin + d;
+                int cost = 0;
+                if (hasValid)
+                {
+                    if (u2 - win < 0 || u2 + win >= I2.width())
+                        cost = INF; // Patch hors de I2 : coût interdit.
+                    else
+                    {
+                        // Une ZNCC proche de 1 donne un coût faible.
+                        const double c = zncc(I1, I1M, I2, I2M, u1, v1, u2, v1);
+                        cost = int(wcc * (1.0 - std::max(0.0, std::min(1.0, c))) + 0.5);
+                    }
+                }
+                if (d > 0)
+                {
+                    const int node = (y * nx + x) * nd + (d - 1);
+                    // Différence de coût entre deux disparités successives.
+                    const int delta = cost - previousCost;
+                    G.add_tweights(node, std::max(0, -delta), std::max(0, delta));
+                    // INF impose l’ordre des seuils de disparité.
+                    if (d > 1)
+                        G.add_edge(node, node - 1, INF, 0);
+                    // lambda pénalise les écarts de disparité entre voisins.
+                    if (x + 1 < nx)
+                        G.add_edge(node, node + nd, lambda, lambda);
+                    if (y + 1 < ny)
+                        G.add_edge(node, node + nx * nd, lambda, lambda);
+                }
+                previousCost = cost;
+            }
+        }
 }
 
 /// Extract disparity from minimum cut.
@@ -231,12 +275,17 @@ doubleImage decode_graph(Graph<int, int, int> &G, int nx, int ny, int nd, int w2
 {
     doubleImage D(nx, ny);
     // ------------- TODO -------------
-    // The following is dummy code, replace by your own
-    (void)w2;
     for (int y = 0; y < ny; y++)
         for (int x = 0; x < nx; x++)
         {
-            D(x, y) = (dmax + dmin) / 2 + nd * (x > y ? 1 : -1) / 2;
+            int disparity = dmin;
+            // Chaque nœud SOURCE représente un seuil franchi.
+            for (int d = 0; d < nd; d++)
+                if (G.what_segment((y * nx + x) * nd + d) == Graph<int, int, int>::SOURCE)
+                    ++disparity;
+            // Une disparité invalide est affichée en cyan (dmax+1).
+            const int u2 = win + zoom * x + disparity;
+            D(x, y) = (u2 - win < 0 || u2 + win >= w2) ? dmax + 1 : disparity;
         }
     return D;
 }
