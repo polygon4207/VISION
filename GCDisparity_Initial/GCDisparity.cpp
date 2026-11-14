@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <string>
 #include "maxflow/graph.h"
+#include <chrono>
 using namespace Imagine;
 using namespace std;
 
@@ -333,19 +334,42 @@ int main(int argc, char *argv[])
     const int nx = (w1 - 2 * win) / zoom, ny = (h - 2 * win) / zoom;
     const int nd = dmax - dmin; // Disparity range
 
+    // Début du chronomètre
+    auto t0 = chrono::steady_clock::now();
+
     cout << "Constructing graph (be patient)... " << flush;
     Graph<int, int, int> G(nx * ny * nd, 2 * nx * ny * nd);
     build_graph(G, I1, I2, nx, ny, nd);
     cout << "done" << endl;
+
+    // Fin construction du graphe
+    auto t1 = chrono::steady_clock::now();
 
     cout << "Computing minimum cut... " << flush;
     int f = G.maxflow();
     cout << "done" << endl
          << "  max flow = " << f << endl;
 
+    // Fin calcul du flot maximal
+    auto t2 = chrono::steady_clock::now();
+
     cout << "Extracting disparity map from minimum cut... " << flush;
     doubleImage D = decode_graph(G, nx, ny, nd, I2.width());
     cout << "done" << endl;
+
+    // Fin extraction des disparités
+    auto t3 = chrono::steady_clock::now();
+
+    // Calcul des durées en secondes
+    double tGraph = chrono::duration<double>(t1 - t0).count();
+    double tFlow = chrono::duration<double>(t2 - t1).count();
+    double tDecode = chrono::duration<double>(t3 - t2).count();
+    double tTotal = chrono::duration<double>(t3 - t0).count();
+
+    cout << "Temps construction graphe : " << tGraph << " s" << endl;
+    cout << "Temps calcul maxflow : " << tFlow << " s" << endl;
+    cout << "Temps extraction disparites : " << tDecode << " s" << endl;
+    cout << "Temps total Graph Cuts : " << tTotal << " s" << endl;
 
     cout << "Displaying disparity map... " << flush;
     fillRect(0, 0, w1, h, CYAN);
