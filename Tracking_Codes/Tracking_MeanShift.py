@@ -1,5 +1,6 @@
 import numpy as np
 import cv2
+import time
 
 roi_defined = False
 
@@ -21,8 +22,10 @@ def define_ROI(event, x, y, flags, param):
         c = min(c, c2)
         roi_defined = True
 
+cap = cv2.VideoCapture(0)
+# cap = cv2.VideoCapture("/home/antoine/Sequences/VOT-Ball.mp4")
 
-cap = cv2.VideoCapture("/home/antoine/Sequences/VOT-Ball.mp4")
+time.sleep(3)
 
 # take first frame of the video
 ret, frame = cap.read()
